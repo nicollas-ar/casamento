@@ -1,10 +1,14 @@
 import io
 import os
+import re
+import hmac
+import time
 import uuid
 import logging
+import tempfile
 from datetime import datetime, timezone
 
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, abort, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -99,6 +103,118 @@ def enviar():
     except Exception:
         app.logger.exception("Falha no envio ao Google Drive")
         return jsonify(error="Não foi possível concluir o envio. Tente novamente.", enviados=sent), 502
+
+# ---------- Painel: telão que passa as fotos enviadas ----------
+# A lista de fotos vem do Drive e fica em cache por 30 s. Cada foto é baixada
+# uma única vez, reduzida para 1920 px e guardada em disco; a TV também guarda
+# no próprio cache. Para tirar uma foto do painel, apague-a da pasta no Drive.
+
+PAINEL_CACHE_DIR = os.path.join(tempfile.gettempdir(), "painel-cache")
+PAINEL_MAX_CACHE = 800
+FILE_ID = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
+_painel = {"service": None, "fotos": [], "ids": set(), "quando": 0.0}
+
+def painel_autorizado():
+    """Se PAINEL_CHAVE estiver definida, o painel só abre com ?chave=<valor>."""
+    chave = os.getenv("PAINEL_CHAVE")
+    return not chave or hmac.compare_digest(request.args.get("chave", ""), chave)
+
+def painel_service():
+    if _painel["service"] is None:
+        _painel["service"] = drive_service()
+    return _painel["service"]
+
+def painel_fotos(forcar=False):
+    """Fotos da pasta do Drive, da mais nova para a mais antiga."""
+    idade = time.time() - _painel["quando"]
+    if idade < 30 and not (forcar and idade > 5):
+        return _painel["fotos"]
+    folder = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
+    query = f"'{folder}' in parents and trashed = false and mimeType contains 'image/'"
+    fotos, token = [], None
+    try:
+        files = painel_service().files()
+        while True:
+            resp = files.list(q=query, orderBy="createdTime desc", pageSize=1000, pageToken=token,
+                              fields="nextPageToken, files(id, createdTime)",
+                              supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
+            fotos += [{"id": f["id"], "t": f.get("createdTime", "")} for f in resp.get("files", [])]
+            token = resp.get("nextPageToken")
+            if not token or len(fotos) >= 5000:
+                break
+    except Exception:
+        _painel["service"] = None
+        raise
+    _painel.update(fotos=fotos, ids={f["id"] for f in fotos}, quando=time.time())
+    return fotos
+
+def limpar_cache_painel():
+    try:
+        nomes = [os.path.join(PAINEL_CACHE_DIR, n) for n in os.listdir(PAINEL_CACHE_DIR) if n.endswith(".jpg")]
+        if len(nomes) > PAINEL_MAX_CACHE:
+            nomes.sort(key=os.path.getmtime)
+            for nome in nomes[:len(nomes) - PAINEL_MAX_CACHE + 100]:
+                os.remove(nome)
+    except OSError:
+        pass
+
+@app.get("/painel")
+def painel():
+    if not painel_autorizado():
+        abort(403)
+    couple = os.getenv("COUPLE_NAMES", "Danilo & Júlia")
+    photos = couple_photos()
+    return render_template("painel.html",
+        couple=couple,
+        couple_alt=couple.replace("&", "e"),
+        couple_photo=photos[0] if photos else None,
+        date=os.getenv("WEDDING_DATE", "13 de dezembro de 2026"),
+        site=request.host,
+        chave=request.args.get("chave", ""))
+
+@app.get("/painel/fotos.json")
+def painel_lista():
+    if not painel_autorizado():
+        abort(403)
+    try:
+        fotos = painel_fotos()
+    except Exception:
+        app.logger.exception("Falha ao listar fotos do Drive para o painel")
+        if not _painel["fotos"]:
+            return jsonify(error="Não deu para ler as fotos do Drive."), 503
+        fotos = _painel["fotos"]
+    response = jsonify(fotos=fotos)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.get("/painel/foto/<file_id>")
+def painel_foto(file_id):
+    if not painel_autorizado() or not FILE_ID.match(file_id):
+        abort(404)
+    path = os.path.join(PAINEL_CACHE_DIR, file_id + ".jpg")
+    if not os.path.exists(path):
+        try:
+            if file_id not in _painel["ids"]:
+                painel_fotos(forcar=True)
+            if file_id not in _painel["ids"]:
+                abort(404)
+            data = painel_service().files().get_media(fileId=file_id, supportsAllDrives=True).execute()
+            image = Image.open(io.BytesIO(data))
+            image.draft("RGB", (1920, 1920))
+            image = ImageOps.exif_transpose(image)
+            image.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            os.makedirs(PAINEL_CACHE_DIR, exist_ok=True)
+            tmp = f"{path}.{uuid.uuid4().hex}.tmp"
+            image.convert("RGB").save(tmp, "JPEG", quality=82, optimize=True, progressive=True)
+            os.replace(tmp, path)
+            limpar_cache_painel()
+        except Exception as exc:
+            if getattr(exc, "code", None) == 404:
+                raise
+            _painel["service"] = None
+            app.logger.exception("Falha ao baixar foto %s para o painel", file_id)
+            abort(502)
+    return send_file(path, mimetype="image/jpeg", max_age=7 * 24 * 3600)
 
 @app.get("/saude")
 def saude():

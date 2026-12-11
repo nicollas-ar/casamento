@@ -33,6 +33,18 @@ Site para convidados enviarem fotos por celular, diretamente para uma pasta priv
 
 Coloque até 2 fotos do casal (JPG, PNG ou WebP) na pasta `static/casal/`. Elas aparecem no topo da página em ordem alfabética. Sem fotos nessa pasta, o topo mostra só os nomes e a data.
 
+## Painel para a TV
+
+Abra `/painel` (por exemplo `https://casamento-danilo-e-julia.onrender.com/painel`) no navegador ligado à TV e clique na tela para abrir em tela cheia.
+
+- Passa as fotos enviadas, alternando entre as mais novas e fotos aleatórias. Cada foto fica 9 segundos.
+- Foto que acabou de chegar passa na frente das outras, com a etiqueta "Acabou de chegar". Ela aparece no painel em até 1 minuto e pouco.
+- A cada 2 minutos aparece o convite com o QR code por 20 segundos. Enquanto não houver nenhuma foto, o convite fica fixo.
+- Para tirar uma foto do painel, apague-a da pasta no Google Drive. Ela some em até 1 minuto.
+- O servidor baixa cada foto do Drive uma única vez, reduzida para 1920 px, e a TV guarda as fotos no próprio cache.
+- Opcional: defina `PAINEL_CHAVE` no Render para o painel só abrir com `/painel?chave=<valor>`.
+- O QR code do convite fica em `static/qr-site.svg` e aponta para `https://casamento-danilo-e-julia.onrender.com`. Se o endereço do site mudar, gere um novo QR code para esse arquivo.
+
 ## Executar localmente
 
 Depois de configurar as variáveis de ambiente, rode `python app.py` e acesse http://localhost:5000. O site abre mesmo sem as credenciais, mas o envio só funciona quando o Drive estiver configurado.
