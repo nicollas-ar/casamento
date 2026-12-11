@@ -78,8 +78,8 @@ def home():
 @app.post("/enviar")
 def enviar():
     photos = request.files.getlist("fotos")
-    if not photos or len(photos) > 2:
-        return jsonify(error="Selecione de 1 a 2 fotos."), 400
+    if len(photos) != 1:
+        return jsonify(error="Envie uma foto por vez."), 400
     sent = 0
     try:
         service = drive_service()

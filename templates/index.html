@@ -8,54 +8,59 @@
 <meta name="description" content="Envie suas fotos do casamento de {{ couple_alt }}.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
 </head>
 <body>
 <main class="page">
 <header class="hero">
+<svg class="cross" viewBox="0 0 24 36" aria-hidden="true"><path d="M12 1.5v33M3.5 10.5h17"/></svg>
 {% if photos %}
-<div class="prints{% if photos|length > 1 %} has-back{% endif %}">
-{% if photos|length > 1 %}<div class="print print-back" aria-hidden="true"><img src="{{ url_for('static', filename=photos[1]) }}" alt=""></div>{% endif %}
-<div class="print print-front">
-<img class="print-photo" src="{{ url_for('static', filename=photos[0]) }}" alt="{{ couple_alt }}" width="640" height="640">
-<h1 class="names">{{ couple }}</h1>
-<p class="date">{{ date }}</p>
-</div>
-</div>
-{% else %}
-<div class="names-only">
-<h1 class="names">{{ couple }}</h1>
-<p class="date">{{ date }}</p>
-</div>
+<figure class="arch">
+<img class="arch-photo" src="{{ url_for('static', filename=photos[0]) }}" alt="{{ couple_alt }}" width="640" height="640">
+</figure>
 {% endif %}
-<h2 class="heading">{{ heading }}</h2>
-<p class="lead">Tire fotos durante a festa ou escolha da sua galeria. Elas vão direto para o nosso álbum.</p>
+<h1 class="names">{{ couple }}</h1>
+<p class="sacrament">unidos no Sacramento do Matrimônio</p>
+<p class="date">{{ date }}</p>
+
+<div class="emblem" aria-hidden="true">
+<svg viewBox="0 0 64 44"><path d="M32 1.5v11M27 5.5h10"/><circle cx="26" cy="29" r="10"/><circle cx="38" cy="29" r="10"/></svg>
+</div>
+<blockquote class="verse">
+<p>Não separe o homem o que Deus uniu.</p>
+<cite>Mt 19,6</cite>
+</blockquote>
 </header>
 
-<section class="sender" aria-label="Enviar fotos">
+<section class="sender" aria-labelledby="sender-title">
+<h2 class="heading" id="sender-title">{{ heading }}</h2>
+<p class="lead">Escolha uma foto que você tirou, direto da sua galeria. Ela vai para o álbum de {{ couple_alt }}.</p>
 <form id="upload-form" action="{{ url_for('enviar') }}" method="post" enctype="multipart/form-data">
-<input id="camera" type="file" accept="image/*" capture="environment" hidden>
-<input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-<div class="pickers">
-<label for="camera" class="pick pick-camera" tabindex="0">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
-<span>Tirar foto</span>
-</label>
-<label for="photos" class="pick pick-gallery" tabindex="0">
+<input id="photos" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<label for="photos" class="pick" tabindex="0">
 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>
-<span>Escolher da galeria</span>
+<span>Escolher foto da galeria</span>
 </label>
-</div>
 <p class="selected" id="selected">Nenhuma foto escolhida ainda</p>
 <div class="previews" id="previews" aria-live="polite"></div>
-<button type="submit" class="send" id="submit" disabled>Enviar fotos</button>
+<button type="submit" class="send" id="submit" disabled>Enviar foto</button>
 <div role="status" id="feedback" aria-live="polite"></div>
 </form>
-<p class="footnote">Até 2 fotos por envio. Pode enviar quantas vezes quiser.</p>
+<p class="footnote">Uma foto por vez. Pode enviar quantas quiser.</p>
 </section>
 
-<footer>Com carinho, {{ couple_alt }}</footer>
+<section class="prayer" aria-labelledby="prayer-title">
+<h2 id="prayer-title">Uma prece pelos noivos</h2>
+<p>Senhor, que estivestes nas bodas de Caná, abençoai {{ couple_alt }}. Fazei do amor deles um sinal do vosso amor, fiel e alegre todos os dias, e que a casa deles seja sempre lugar da vossa paz.</p>
+<p>Nossa Senhora, rogai por eles.</p>
+<p class="amen">Amém.</p>
+</section>
+
+<footer>
+<svg class="cross cross-small" viewBox="0 0 24 36" aria-hidden="true"><path d="M12 1.5v33M3.5 10.5h17"/></svg>
+<p>Com carinho, {{ couple_alt }}</p>
+</footer>
 </main>
 <script src="{{ url_for('static',filename='app.js') }}" defer></script>
 </body>

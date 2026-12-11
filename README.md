@@ -1,6 +1,6 @@
 # Álbum de casamento — Flask + Google Drive
 
-Site para convidados enviarem fotos por celular, diretamente para uma pasta privada do Google Drive. Sem banco de dados. Aceita JPG, PNG e WebP, até 2 imagens por envio e 16 MB por requisição.
+Site para convidados enviarem fotos por celular, diretamente para uma pasta privada do Google Drive. Sem banco de dados. Aceita JPG, PNG e WebP, uma imagem por envio e 16 MB por requisição.
 
 ## Passo 1 — Google Drive
 
