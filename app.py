@@ -53,11 +53,25 @@ def prepare_photo(upload):
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValueError("Imagem inválida. Envie JPG, PNG ou WebP.") from exc
 
+COUPLE_PHOTOS_DIR = os.path.join(app.static_folder, "casal")
+
+def couple_photos():
+    """Fotos do casal em static/casal (até 2). Sem fotos, a galeria não aparece."""
+    try:
+        files = sorted(os.listdir(COUPLE_PHOTOS_DIR))
+    except OSError:
+        return []
+    photos = [f for f in files if f.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp")]
+    return ["casal/" + f for f in photos[:2]]
+
 @app.get("/")
 def home():
+    couple = os.getenv("COUPLE_NAMES", "Danilo & Júlia")
     return render_template("index.html",
-        couple=os.getenv("COUPLE_NAMES", "Camila & Juan"),
-        date=os.getenv("WEDDING_DATE", "14 / 11 / 2026"),
+        couple=couple,
+        couple_alt=couple.replace("&", "e"),
+        photos=couple_photos(),
+        date=os.getenv("WEDDING_DATE", "13 de dezembro de 2026"),
         heading=os.getenv("WEDDING_HEADING", "Cada momento merece ser lembrado."))
 
 @app.post("/enviar")
