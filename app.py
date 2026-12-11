@@ -73,7 +73,7 @@ def home():
         couple_alt=couple.replace("&", "e"),
         photos=couple_photos(),
         date=os.getenv("WEDDING_DATE", "13 de dezembro de 2026"),
-        heading=os.getenv("WEDDING_HEADING", "Cada momento merece ser lembrado."))
+        heading=os.getenv("WEDDING_HEADING", "Ajude a gente a guardar este dia"))
 
 @app.post("/enviar")
 def enviar():

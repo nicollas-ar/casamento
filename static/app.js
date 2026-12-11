@@ -8,6 +8,17 @@ const submit = document.querySelector('#submit');
 const feedback = document.querySelector('#feedback');
 let chosen = [];
 let urls = [];
+const count = (n) => n === 1 ? '1 foto' : n + ' fotos';
+
+// Teclado: Enter/Espaço nos botões de câmera e galeria abrem o seletor
+document.querySelectorAll('.pick').forEach((label) => {
+  label.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      document.getElementById(label.htmlFor).click();
+    }
+  });
+});
 
 function setFeedback(text, kind) {
   feedback.textContent = text || '';
@@ -39,7 +50,7 @@ function render() {
     wrap.append(img, remove);
     previews.append(wrap);
   });
-  selected.textContent = chosen.length ? chosen.length + ' foto(s) selecionada(s)' : 'Nenhuma foto selecionada';
+  selected.textContent = chosen.length === 1 ? '1 foto escolhida' : chosen.length ? chosen.length + ' fotos escolhidas' : 'Nenhuma foto escolhida ainda';
   submit.disabled = !chosen.length;
 }
 
@@ -49,7 +60,7 @@ gallery.addEventListener('change', () => {
   gallery.value = '';
   if (!photos.length) return;
   setFeedback('');
-  if (photos.length > MAX) setFeedback('Selecione no máximo ' + MAX + ' fotos por vez. Ficaram as ' + MAX + ' primeiras.', 'error');
+  if (photos.length > MAX) setFeedback('Cabem ' + MAX + ' fotos por envio. Ficaram as ' + MAX + ' primeiras; mande as outras depois.', 'error');
   chosen = photos.slice(0, MAX);
   render();
 });
@@ -60,7 +71,7 @@ camera.addEventListener('change', () => {
   camera.value = '';
   if (!photo) return;
   if (chosen.length >= MAX) {
-    setFeedback('Já tem ' + MAX + ' fotos escolhidas. Envie estas primeiro ou remova uma.', 'error');
+    setFeedback('Cabem ' + MAX + ' fotos por envio. Envie estas primeiro ou tire uma da lista.', 'error');
     return;
   }
   setFeedback('');
@@ -80,18 +91,20 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch(form.action, {method: 'POST', body: data});
     const result = await response.json();
     if (!response.ok) {
-      const detail = result.enviados ? ' ' + result.enviados + ' foto(s) já foram salvas.' : '';
+      const detail = result.enviados ? ' ' + (result.enviados === 1 ? '1 foto já foi salva.' : result.enviados + ' fotos já foram salvas.') : '';
       if (result.enviados) chosen = chosen.slice(result.enviados);
-      throw new Error((result.error || 'Falha ao enviar.') + detail);
+      const err = new Error((result.error || 'Não deu para enviar.') + detail);
+      err.friendly = true;
+      throw err;
     }
     chosen = [];
     render();
-    setFeedback('♥ ' + result.enviados + ' foto(s) enviadas com sucesso! Obrigado por compartilhar.', 'success');
+    setFeedback((result.enviados === 1 ? 'Foto enviada' : count(result.enviados) + ' enviadas') + ' para o álbum. Obrigado!', 'success');
   } catch (error) {
     render();
-    setFeedback(error.message || 'Erro de conexão. Tente novamente.', 'error');
+    setFeedback(error.friendly ? error.message : 'Não deu para enviar agora. Confira a internet e toque em Enviar fotos de novo.', 'error');
   } finally {
-    submit.innerHTML = 'Enviar minhas fotos <span>↗</span>';
+    submit.textContent = 'Enviar fotos';
     submit.disabled = !chosen.length;
   }
 });

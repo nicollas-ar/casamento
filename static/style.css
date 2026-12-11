@@ -1,34 +1,105 @@
-:root{--bg:#f5f0e9;--paper:#fffdf8;--text:#40392f;--muted:#8b8175;--accent:#8b6a56;--border:#ddd2c5}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
-.page{width:min(100% - 36px,620px);margin:0 auto;padding:62px 0 34px}.intro{text-align:center}
-.monogram{color:#b7977f;font-size:40px;line-height:1;margin-bottom:28px}.eyebrow{font-size:10px;font-weight:700;color:#8e7967;letter-spacing:3px}
-h1,h2,h3{font-family:'Playfair Display',Georgia,serif;font-weight:400}h1{font-size:clamp(42px,9vw,69px);line-height:1.15;margin:13px 0 10px;overflow-wrap:anywhere}
-.date{font-size:12px;letter-spacing:2.3px;text-transform:uppercase;color:var(--muted);margin-bottom:27px}
-.separator{display:flex;align-items:center;justify-content:center;gap:16px;color:#ad917f;font-size:13px}.separator span{display:block;background:#d6c6b5;height:1px;width:57px}
-h2{font-size:clamp(25px,6vw,34px);font-style:italic;margin:26px auto 13px;line-height:1.34;max-width:490px}
-.lead{color:#7a7065;font-size:14px;line-height:1.9;max-width:485px;margin:0 auto 34px}
-.upload-card{background:var(--paper);border:1px solid #e8ded3;border-radius:18px;padding:34px clamp(22px,6vw,46px);box-shadow:0 14px 38px #45392b0a;text-align:center}
-.camera-icon{background:#f4eee7;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;font-size:23px}
-h3{font-size:28px;margin:0 0 8px}.small{font-size:13px;line-height:1.7;color:var(--muted);margin:0 0 27px}
-.field-label{font-size:12px;font-weight:700;display:block;text-align:left;margin-bottom:8px}.field-label span{font-weight:400;color:var(--muted)}
-input[type=text]{height:48px;width:100%;background:#fff;border:1px solid var(--border);border-radius:8px;padding:0 15px;color:var(--text);font:inherit;outline:none}
-input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8b6a561e}
-.dropzone{margin-top:16px;border:1.5px dashed #cdb7a5;border-radius:11px;padding:28px 10px;display:flex;align-items:center;gap:7px;flex-direction:column;cursor:pointer;background:#fbf8f3}
-.dropzone:hover{background:#f5eee5}.plus-icon{font-size:30px;color:var(--accent);line-height:1}
-.dropzone strong{font-size:14px}.dropzone span:last-child{color:var(--muted);font-size:12px}
-.selected{color:var(--muted);font-size:11px;margin:12px 0}.previews{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:10px}
-.previews img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px}
-button{width:100%;background:var(--accent);border:0;color:white;border-radius:9px;margin-top:20px;padding:16px;font-size:14px;font-weight:700;cursor:pointer;display:flex;justify-content:center;gap:10px;align-items:center}
-button:hover:not(:disabled){background:#755640}button:disabled{cursor:not-allowed;opacity:.5}
-#feedback{font-size:13px;line-height:1.5;margin-top:12px}#feedback.error{color:#a03933}#feedback.success{color:#34754a}
-.footnote{color:#a1988d;font-size:10px;margin-top:22px}footer{text-align:center;color:#9c9082;font-size:11px;margin-top:35px}footer span{color:#bc8b7e}
-@media(max-width:420px){.page{padding-top:38px}.upload-card{padding:28px 18px}.previews{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Paleta tirada da foto dos noivos: verde das folhas, papel de foto instantânea, pêssego do sorriso */
+:root{
+  --leaf-deep:#1f3a2e;
+  --leaf:#2c4f3d;
+  --leaf-soft:#c7d6c3;
+  --paper:#faf8f4;
+  --ink:#1e2b24;
+  --ink-soft:#5b6a61;
+  --peach:#f2c4ae;
+  --peach-deep:#e8a98c;
+  --error:#a2382b;
+  --ok:#2f6b45;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;
+  background:radial-gradient(120% 70% at 50% 18%,var(--leaf) 0%,var(--leaf-deep) 62%) fixed,var(--leaf-deep);
+  color:var(--paper);
+  font:400 16px/1.55 'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+.page{width:min(100% - 32px,460px);margin:0 auto;padding:44px 0 calc(32px + env(safe-area-inset-bottom))}
 
-.couple-gallery{display:flex;justify-content:center;align-items:center;margin:0 auto 28px;max-width:490px;padding:0 12px}.couple-gallery img{width:52%;aspect-ratio:1;object-fit:cover;border:6px solid var(--paper);outline:1px solid #c6a46c;border-radius:50%;box-shadow:0 12px 28px #45392b20}.couple-gallery img+img{margin-left:-10%;margin-top:52px}.couple-gallery img:first-child{object-position:center 38%}.couple-gallery img:last-child{object-position:center 32%}@media(max-width:420px){.couple-gallery img{border-width:4px}.couple-gallery{margin-bottom:22px}}
+/* ---------- Topo: a foto instantânea dos noivos ---------- */
+.hero{text-align:center}
+.prints{position:relative;width:min(100%,330px);margin:0 auto 38px}
+.print{background:#fff;padding:14px 14px 0;border-radius:3px;box-shadow:0 22px 44px rgba(0,0,0,.38),0 2px 6px rgba(0,0,0,.2)}
+.print img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.print-front{position:relative;transform:rotate(-2.5deg)}
+.print-back{position:absolute;inset:0 0 auto;padding-bottom:86px;transform:rotate(5deg) translate(18px,6px)}
+.names{
+  font-family:'Pinyon Script','Snell Roundhand','Apple Chancery',cursive;
+  font-weight:400;color:var(--ink);
+  font-size:clamp(34px,10vw,46px);line-height:1.25;margin:12px 0 0;
+}
+.print .date{color:var(--ink-soft);font-size:14px;margin:2px 0 0;padding-bottom:18px}
+.names-only{margin-bottom:30px}
+.names-only .names{color:var(--paper);font-size:clamp(52px,15vw,72px)}
+.names-only .date{color:var(--leaf-soft);margin:6px 0 0}
 
-.pickers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-.pickers .dropzone{margin-top:0;padding:22px 8px;text-align:center}
-.plus-icon svg{width:30px;height:30px;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;display:block}
-.previews .thumb{position:relative}
-.previews .remove{position:absolute;top:3px;right:3px;width:22px;height:22px;margin:0;padding:0;border-radius:50%;background:#40392fcc;font-size:13px;line-height:1;font-weight:600}
-.previews .remove:hover{background:#40392f}
+/* A foto "revela" ao abrir a página, como filme instantâneo */
+@keyframes develop{
+  from{filter:sepia(.5) brightness(1.55) contrast(.55) saturate(.2)}
+  to{filter:none}
+}
+.print-photo{animation:develop 2.4s ease-out .25s both}
+
+.heading{font-weight:600;font-size:24px;line-height:1.25;margin:0 auto 10px;max-width:22ch;text-wrap:balance}
+.lead{color:var(--leaf-soft);font-size:16px;margin:0 auto 26px;max-width:34ch}
+
+/* ---------- Envio ---------- */
+.sender{background:var(--paper);color:var(--ink);border-radius:22px;padding:22px 18px 18px;text-align:center}
+.pickers{display:grid;gap:10px}
+.pick{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  border-radius:14px;padding:18px 16px;font-weight:600;font-size:17px;cursor:pointer;
+  user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background-color .15s ease;
+}
+.pick svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.pick-camera{background:var(--leaf-deep);color:var(--paper);padding:24px 16px;font-size:19px}
+.pick-camera svg{width:30px;height:30px}
+.pick-camera:hover{background:var(--leaf)}
+.pick-gallery{background:transparent;color:var(--leaf-deep);box-shadow:inset 0 0 0 1.5px #b9c7bc}
+.pick-gallery:hover{background:#eef2ec}
+.pick:active{transform:scale(.98)}
+.pick:focus-visible,.send:focus-visible,.remove:focus-visible{outline:3px solid var(--peach-deep);outline-offset:3px}
+
+.selected{color:var(--ink-soft);font-size:14px;margin:16px 0 0}
+
+/* Prévias como mini fotos instantâneas */
+.previews{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
+.previews:not(:empty){margin-top:14px}
+.thumb{position:relative;width:112px;background:#fff;padding:6px 6px 20px;border-radius:2px;box-shadow:0 4px 14px rgba(30,43,36,.2)}
+.thumb:nth-child(odd){transform:rotate(-2deg)}
+.thumb:nth-child(even){transform:rotate(2.5deg)}
+.thumb img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.remove{
+  position:absolute;top:-9px;right:-9px;width:28px;height:28px;padding:0;
+  border:0;border-radius:50%;background:var(--ink);color:#fff;font:600 13px/1 system-ui,sans-serif;cursor:pointer;
+}
+
+.send{
+  width:100%;margin-top:18px;padding:17px;border:0;border-radius:14px;
+  background:var(--peach);color:var(--ink);font:700 17px/1 'Figtree',system-ui,sans-serif;cursor:pointer;
+  transition:background-color .15s ease,opacity .15s ease;
+}
+.send:hover:not(:disabled){background:var(--peach-deep)}
+.send:disabled{cursor:not-allowed;opacity:.45}
+
+#feedback{font-size:15px;line-height:1.45;margin-top:12px}
+#feedback:empty{display:none}
+#feedback.error{color:var(--error)}
+#feedback.success{color:var(--ok);font-weight:600}
+.footnote{color:var(--ink-soft);font-size:13px;margin:14px 0 0}
+
+footer{text-align:center;color:var(--leaf-soft);font-family:'Pinyon Script','Snell Roundhand',cursive;font-size:26px;margin-top:30px}
+
+@media (min-width:520px){
+  .page{padding-top:64px}
+  .sender{padding:26px 24px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .print-photo{animation:none}
+  .pick,.send{transition:none}
+}

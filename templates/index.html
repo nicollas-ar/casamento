@@ -3,44 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f0e9">
+<meta name="theme-color" content="#1f3a2e">
 <title>{{ couple }} — Álbum</title>
+<meta name="description" content="Envie suas fotos do casamento de {{ couple_alt }}.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
 </head>
 <body>
 <main class="page">
-<header class="intro">
-<div class="monogram">✳</div>
-{% if photos %}<div class="couple-gallery">{% for photo in photos %}<img src="{{ url_for('static', filename=photo) }}" alt="{{ couple_alt }}" loading="eager">{% endfor %}</div>{% endif %}
-<div class="eyebrow">UM DIA, INFINITAS MEMÓRIAS</div>
-<h1>{{ couple }}</h1>
+<header class="hero">
+{% if photos %}
+<div class="prints{% if photos|length > 1 %} has-back{% endif %}">
+{% if photos|length > 1 %}<div class="print print-back" aria-hidden="true"><img src="{{ url_for('static', filename=photos[1]) }}" alt=""></div>{% endif %}
+<div class="print print-front">
+<img class="print-photo" src="{{ url_for('static', filename=photos[0]) }}" alt="{{ couple_alt }}" width="640" height="640">
+<h1 class="names">{{ couple }}</h1>
 <p class="date">{{ date }}</p>
-<div class="separator"><span></span>✦<span></span></div>
-<h2>{{ heading }}</h2>
-<p class="lead">Você faz parte dessa história. Registre os sorrisos, os abraços e todos os instantes que merecem ser guardados para sempre.</p>
+</div>
+</div>
+{% else %}
+<div class="names-only">
+<h1 class="names">{{ couple }}</h1>
+<p class="date">{{ date }}</p>
+</div>
+{% endif %}
+<h2 class="heading">{{ heading }}</h2>
+<p class="lead">Tire fotos durante a festa ou escolha da sua galeria. Elas vão direto para o nosso álbum.</p>
 </header>
-<section class="upload-card" aria-labelledby="upload-title">
-<div class="camera-icon">📷</div>
-<h3 id="upload-title">Compartilhe suas fotos</h3>
-<p class="small">Escolha fotos da galeria ou tire uma agora. Elas serão entregues com carinho aos noivos.</p>
+
+<section class="sender" aria-label="Enviar fotos">
 <form id="upload-form" action="{{ url_for('enviar') }}" method="post" enctype="multipart/form-data">
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
 <div class="pickers">
-<label for="camera" class="dropzone"><span class="plus-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></span><strong>Tirar foto</strong><span>Abre a câmera</span></label>
-<label for="photos" class="dropzone"><span class="plus-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></span><strong>Da galeria</strong><span>Fotos já tiradas</span></label>
+<label for="camera" class="pick pick-camera" tabindex="0">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
+<span>Tirar foto</span>
+</label>
+<label for="photos" class="pick pick-gallery" tabindex="0">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>
+<span>Escolher da galeria</span>
+</label>
 </div>
-<p class="selected" id="selected">Nenhuma foto selecionada</p>
+<p class="selected" id="selected">Nenhuma foto escolhida ainda</p>
 <div class="previews" id="previews" aria-live="polite"></div>
-<button type="submit" id="submit" disabled>Enviar minhas fotos <span>↗</span></button>
+<button type="submit" class="send" id="submit" disabled>Enviar fotos</button>
 <div role="status" id="feedback" aria-live="polite"></div>
 </form>
-<p class="footnote">Até 2 fotos por vez • 16 MB por envio • JPG, PNG ou WebP</p>
+<p class="footnote">Até 2 fotos por envio. Pode enviar quantas vezes quiser.</p>
 </section>
-<footer>Feito para celebrar o amor <span>♥</span></footer>
+
+<footer>Com carinho, {{ couple_alt }}</footer>
 </main>
 <script src="{{ url_for('static',filename='app.js') }}" defer></script>
 </body>
