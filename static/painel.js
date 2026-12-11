@@ -117,17 +117,28 @@
     });
   }
 
-  function ciclo() {
+  // Escolhe a próxima foto e já começa a baixar
+  function prepararProxima() {
+    var foto = escolher();
+    if (!foto) return null;
+    var url = fotoUrl(foto.id);
+    return { foto: foto, url: url, pronta: carregar(url).then(function () { return true; }, function () { return false; }) };
+  }
+
+  function ciclo(proxima) {
     var etapa = Promise.resolve();
     if (!todas.length || Date.now() - ultimoConvite >= CONVITE_A_CADA_MS) etapa = mostrarConvite();
     etapa.then(function () {
-      var foto = escolher();
-      if (!foto) return esperar(5000);
-      var url = fotoUrl(foto.id);
-      return carregar(url)
-        .then(function () { mostrar(foto, url); return esperar(FOTO_MS); })
-        .catch(function () { return esperar(1500); });
-    }).then(ciclo, function () { setTimeout(ciclo, 5000); });
+      var atual = proxima || prepararProxima();
+      if (!atual) return esperar(5000).then(function () { return null; });
+      return atual.pronta.then(function (ok) {
+        if (!ok) return esperar(2000).then(function () { return null; });
+        mostrar(atual.foto, atual.url);
+        // Baixa a seguinte enquanto esta está na tela: a troca é sempre instantânea
+        var seguinte = prepararProxima();
+        return esperar(FOTO_MS).then(function () { return seguinte; });
+      });
+    }).then(ciclo, function () { setTimeout(function () { ciclo(null); }, 5000); });
   }
 
   // Abre com o convite enquanto busca as fotos por trás

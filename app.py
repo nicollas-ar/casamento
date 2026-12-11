@@ -6,10 +6,11 @@ import time
 import uuid
 import logging
 import tempfile
+import threading
 from datetime import datetime, timezone
 
 from flask import Flask, render_template, request, jsonify, abort, send_file
-from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from PIL import Image, ImageOps, UnidentifiedImageError
 from google.oauth2.credentials import Credentials
@@ -21,10 +22,21 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(32)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+# CSS, JS e imagens ficam 1 dia no cache do celular; o ?v= muda a cada deploy
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 24 * 3600
+app.jinja_env.globals["v"] = (os.getenv("RENDER_GIT_COMMIT") or str(int(time.time())))[:10]
 logging.basicConfig(level=logging.INFO)
 SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 
+# ---------- Google Drive ----------
+# Uma conexão com o Drive por thread, reaproveitada entre pedidos: evita pedir
+# um token novo ao Google a cada foto. O token é renovado sozinho quando expira.
+_local = threading.local()
+
 def drive_service():
+    service = getattr(_local, "drive", None)
+    if service is not None:
+        return service
     keys = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN", "GOOGLE_DRIVE_FOLDER_ID")
     missing = [key for key in keys if not os.getenv(key)]
     if missing:
@@ -36,26 +48,70 @@ def drive_service():
         client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
         scopes=SCOPES)
     credentials.refresh(GoogleRequest())
-    return build("drive", "v3", credentials=credentials, cache_discovery=False)
+    service = build("drive", "v3", credentials=credentials, cache_discovery=False)
+    _local.drive = service
+    return service
 
+def reset_drive():
+    """Descarta a conexão desta thread depois de um erro; a próxima é criada do zero."""
+    _local.drive = None
+
+# ---------- Processamento de imagem ----------
+# O celular já reduz a foto antes de enviar (static/app.js). O servidor só
+# reprocessa o que chegar grande, e no máximo PROCESSAMENTOS fotos ao mesmo
+# tempo por processo, para não estourar a memória nem a CPU do Render.
 ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}  # MPO = JPEG de algumas câmeras de celular
+MAX_LADO = 2560
+PASSA_DIRETO_BYTES = 4 * 1024 * 1024
+PROCESSAMENTOS = threading.BoundedSemaphore(int(os.getenv("MAX_PROCESSAMENTOS", "1")))
 
-def prepare_photo(upload):
+class Ocupado(Exception):
+    """Servidor no limite de fotos sendo processadas ao mesmo tempo."""
+
+try:  # devolve ao sistema a memória que sobrou depois de processar uma foto (Linux)
+    import ctypes
+    _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):
+    _malloc_trim = None
+
+def reduzir(raw, lado, quality):
+    """Abre a imagem já em escala reduzida (draft) e devolve um JPEG de até `lado` px."""
+    if not PROCESSAMENTOS.acquire(timeout=20):
+        raise Ocupado()
     try:
-        image = Image.open(upload.stream)
-        if image.format not in ALLOWED_FORMATS:
-            raise ValueError("Formato não aceito.")
-        image.verify()
-        upload.stream.seek(0)
-        image = ImageOps.exif_transpose(Image.open(upload.stream))
-        if image.width * image.height > 60_000_000:
-            raise ValueError("Imagem grande demais.")
-        image.thumbnail((4000, 4000), Image.Resampling.LANCZOS)
+        image = Image.open(io.BytesIO(raw))
+        image.draft("RGB", (lado, lado))
+        ImageOps.exif_transpose(image, in_place=True)
+        image.thumbnail((lado, lado), Image.Resampling.LANCZOS)
+        if image.mode != "RGB":
+            image = image.convert("RGB")
         output = io.BytesIO()
-        image.convert("RGB").save(output, "JPEG", quality=90, optimize=True)
+        image.save(output, "JPEG", quality=quality, optimize=True, progressive=True)
+        image.close()
         output.seek(0)
         return output
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    finally:
+        PROCESSAMENTOS.release()
+        if _malloc_trim:
+            _malloc_trim(0)
+
+def prepare_photo(upload):
+    raw = upload.read()
+    try:
+        image = Image.open(io.BytesIO(raw))
+        if image.format not in ALLOWED_FORMATS:
+            raise ValueError("Formato não aceito.")
+        width, height = image.size
+        if width * height > 60_000_000:
+            raise ValueError("Imagem grande demais.")
+        image.verify()
+        # Já chegou reduzida pelo celular: vai para o Drive como está, sem gastar CPU
+        if image.format == "JPEG" and max(width, height) <= MAX_LADO and len(raw) <= PASSA_DIRETO_BYTES:
+            return io.BytesIO(raw)
+        return reduzir(raw, MAX_LADO, 86)
+    except Ocupado:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise ValueError("Imagem inválida. Envie JPG, PNG ou WebP.") from exc
 
 COUPLE_PHOTOS_DIR = os.path.join(app.static_folder, "casal")
@@ -84,69 +140,74 @@ def enviar():
     photos = request.files.getlist("fotos")
     if len(photos) != 1:
         return jsonify(error="Envie uma foto por vez."), 400
-    sent = 0
     try:
-        service = drive_service()
-        for photo in photos:
-            data = prepare_photo(photo)
-            timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-            name = f"{timestamp}_{uuid.uuid4().hex[:10]}.jpg"
-            metadata = {"name": name,
-                        "parents": [os.environ["GOOGLE_DRIVE_FOLDER_ID"]],
-                        "description": "Foto enviada pelo álbum do casamento"}
-            media = MediaIoBaseUpload(data, mimetype="image/jpeg", resumable=False)
-            service.files().create(body=metadata, media_body=media, fields="id", supportsAllDrives=True).execute()
-            sent += 1
-        return jsonify(ok=True, enviados=sent)
+        data = prepare_photo(photos[0])
+    except Ocupado:
+        return jsonify(error="Muita gente enviando agora. Tente de novo em alguns segundos.", ocupado=True), 503
     except ValueError as exc:
-        return jsonify(error=str(exc), enviados=sent), 400
+        return jsonify(error=str(exc), enviados=0), 400
+    try:
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        name = f"{timestamp}_{uuid.uuid4().hex[:10]}.jpg"
+        metadata = {"name": name,
+                    "parents": [os.environ["GOOGLE_DRIVE_FOLDER_ID"]],
+                    "description": "Foto enviada pelo álbum do casamento"}
+        media = MediaIoBaseUpload(data, mimetype="image/jpeg", resumable=False)
+        # num_retries: tenta de novo sozinho se o Drive pedir para esperar (muitos envios juntos)
+        drive_service().files().create(body=metadata, media_body=media, fields="id",
+                                       supportsAllDrives=True).execute(num_retries=3)
+        return jsonify(ok=True, enviados=1)
     except Exception:
+        reset_drive()
         app.logger.exception("Falha no envio ao Google Drive")
-        return jsonify(error="Não foi possível concluir o envio. Tente novamente.", enviados=sent), 502
+        return jsonify(error="Não foi possível concluir o envio. Tente novamente.", enviados=0), 502
 
 # ---------- Painel: telão que passa as fotos enviadas ----------
-# A lista de fotos vem do Drive e fica em cache por 30 s. Cada foto é baixada
-# uma única vez, reduzida para 1920 px e guardada em disco; a TV também guarda
-# no próprio cache. Para tirar uma foto do painel, apague-a da pasta no Drive.
+# A lista de fotos vem do Drive e fica em cache por 30 s (uma consulta por vez).
+# Cada foto é baixada uma única vez, reduzida para 1920 px e guardada em disco;
+# a TV também guarda no próprio cache. Para tirar uma foto do painel, apague-a
+# da pasta no Drive.
 
 PAINEL_CACHE_DIR = os.path.join(tempfile.gettempdir(), "painel-cache")
 PAINEL_MAX_CACHE = 800
 FILE_ID = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
-_painel = {"service": None, "fotos": [], "ids": set(), "quando": 0.0}
+_painel = {"fotos": [], "ids": set(), "quando": 0.0}
+_painel_lista_lock = threading.Lock()
 
 def painel_autorizado():
     """Se PAINEL_CHAVE estiver definida, o painel só abre com ?chave=<valor>."""
     chave = os.getenv("PAINEL_CHAVE")
     return not chave or hmac.compare_digest(request.args.get("chave", ""), chave)
 
-def painel_service():
-    if _painel["service"] is None:
-        _painel["service"] = drive_service()
-    return _painel["service"]
-
 def painel_fotos(forcar=False):
     """Fotos da pasta do Drive, da mais nova para a mais antiga."""
-    idade = time.time() - _painel["quando"]
-    if idade < 30 and not (forcar and idade > 5):
+    def recente():
+        idade = time.time() - _painel["quando"]
+        return idade < 30 and not (forcar and idade > 5)
+    if recente():
         return _painel["fotos"]
-    folder = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
-    query = f"'{folder}' in parents and trashed = false and mimeType contains 'image/'"
-    fotos, token = [], None
-    try:
-        files = painel_service().files()
-        while True:
-            resp = files.list(q=query, orderBy="createdTime desc", pageSize=1000, pageToken=token,
-                              fields="nextPageToken, files(id, createdTime)",
-                              supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
-            fotos += [{"id": f["id"], "t": f.get("createdTime", "")} for f in resp.get("files", [])]
-            token = resp.get("nextPageToken")
-            if not token or len(fotos) >= 5000:
-                break
-    except Exception:
-        _painel["service"] = None
-        raise
-    _painel.update(fotos=fotos, ids={f["id"] for f in fotos}, quando=time.time())
-    return fotos
+    with _painel_lista_lock:
+        if recente():  # outra thread acabou de atualizar
+            return _painel["fotos"]
+        folder = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
+        query = f"'{folder}' in parents and trashed = false and mimeType contains 'image/'"
+        fotos, token = [], None
+        try:
+            files = drive_service().files()
+            while True:
+                resp = files.list(q=query, orderBy="createdTime desc", pageSize=1000, pageToken=token,
+                                  fields="nextPageToken, files(id, createdTime)",
+                                  supportsAllDrives=True, includeItemsFromAllDrives=True).execute(num_retries=2)
+                fotos += [{"id": f["id"], "t": f.get("createdTime", "")} for f in resp.get("files", [])]
+                token = resp.get("nextPageToken")
+                if not token or len(fotos) >= 5000:
+                    break
+        except Exception:
+            reset_drive()
+            _painel["quando"] = time.time() - 20  # espera uns segundos antes de tentar o Drive de novo
+            raise
+        _painel.update(fotos=fotos, ids={f["id"] for f in fotos}, quando=time.time())
+        return fotos
 
 def limpar_cache_painel():
     try:
@@ -198,20 +259,20 @@ def painel_foto(file_id):
                 painel_fotos(forcar=True)
             if file_id not in _painel["ids"]:
                 abort(404)
-            data = painel_service().files().get_media(fileId=file_id, supportsAllDrives=True).execute()
-            image = Image.open(io.BytesIO(data))
-            image.draft("RGB", (1920, 1920))
-            image = ImageOps.exif_transpose(image)
-            image.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            raw = drive_service().files().get_media(fileId=file_id, supportsAllDrives=True).execute(num_retries=2)
+            output = reduzir(raw, 1920, 82)
             os.makedirs(PAINEL_CACHE_DIR, exist_ok=True)
             tmp = f"{path}.{uuid.uuid4().hex}.tmp"
-            image.convert("RGB").save(tmp, "JPEG", quality=82, optimize=True, progressive=True)
+            with open(tmp, "wb") as f:
+                f.write(output.getbuffer())
             os.replace(tmp, path)
             limpar_cache_painel()
-        except Exception as exc:
-            if getattr(exc, "code", None) == 404:
-                raise
-            _painel["service"] = None
+        except HTTPException:
+            raise
+        except Ocupado:
+            abort(503)
+        except Exception:
+            reset_drive()
             app.logger.exception("Falha ao baixar foto %s para o painel", file_id)
             abort(502)
     return send_file(path, mimetype="image/jpeg", max_age=7 * 24 * 3600)
@@ -222,7 +283,7 @@ def saude():
 
 @app.errorhandler(RequestEntityTooLarge)
 def too_large(_):
-    return jsonify(error="Limite de 16 MB por envio. Escolha menos fotos."), 413
+    return jsonify(error="Foto grande demais (limite de 16 MB)."), 413
 
 if __name__ == "__main__":
     app.run(debug=os.getenv("FLASK_DEBUG") == "1", port=int(os.getenv("PORT", 5000)))

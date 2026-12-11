@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=v) }}">
 </head>
 <body>
 <main class="page">
@@ -17,7 +17,7 @@
 <svg class="cross" viewBox="0 0 24 36" aria-hidden="true"><path d="M12 1.5v33M3.5 10.5h17"/></svg>
 {% if photos %}
 <figure class="arch">
-<img class="arch-photo" src="{{ url_for('static', filename=photos[0]) }}" alt="{{ couple_alt }}" width="640" height="640">
+<img class="arch-photo" src="{{ url_for('static', filename=photos[0], v=v) }}" alt="{{ couple_alt }}" width="640" height="640">
 </figure>
 {% endif %}
 <h1 class="names">{{ couple }}</h1>
@@ -62,6 +62,6 @@
 <p>Com carinho, {{ couple_alt }}</p>
 </footer>
 </main>
-<script src="{{ url_for('static',filename='app.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app.js', v=v) }}" defer></script>
 </body>
 </html>

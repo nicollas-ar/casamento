@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='painel.css', v=v) }}">
 </head>
 <body data-lista="{{ url_for('painel_lista', chave=chave or None) }}" data-foto="{{ url_for('painel_foto', file_id='ID', chave=chave or None) }}">
 
@@ -27,7 +27,7 @@
 <div class="invite-couple">
 <svg class="cross" viewBox="0 0 24 36" aria-hidden="true"><path d="M12 1.5v33M3.5 10.5h17"/></svg>
 {% if couple_photo %}
-<figure class="arch"><img src="{{ url_for('static', filename=couple_photo) }}" alt="{{ couple_alt }}"><span class="arch-line"></span></figure>
+<figure class="arch"><img src="{{ url_for('static', filename=couple_photo, v=v) }}" alt="{{ couple_alt }}"><span class="arch-line"></span></figure>
 {% endif %}
 <p class="names">{{ couple }}</p>
 <p class="date">{{ date }}</p>
@@ -35,7 +35,7 @@
 <div class="invite-call">
 <h1>Mande suas fotos para os noivos</h1>
 <div class="scan">
-<div class="qr"><img src="{{ url_for('static', filename='qr-site.svg') }}" alt="QR code para o site de fotos"><span class="qr-line"></span></div>
+<div class="qr"><img src="{{ url_for('static', filename='qr-site.svg', v=v) }}" alt="QR code para o site de fotos"><span class="qr-line"></span></div>
 <ol class="steps">
 <li><span class="num">1</span><span>Aponte a câmera do celular para o código</span></li>
 <li><span class="num">2</span><span>Toque em <strong>Escolher foto da galeria</strong></span></li>
@@ -48,6 +48,6 @@
 </section>
 
 <p class="hint" id="hint">Clique na tela para abrir em tela cheia</p>
-<script src="{{ url_for('static', filename='painel.js') }}" defer></script>
+<script src="{{ url_for('static', filename='painel.js', v=v) }}" defer></script>
 </body>
 </html>

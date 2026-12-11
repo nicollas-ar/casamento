@@ -21,7 +21,7 @@ Site para convidados enviarem fotos por celular, diretamente para uma pasta priv
 ## Passo 2 — Render
 
 1. Entre em https://dashboard.render.com > **New > Web Service** e conecte **nicollas-ar/casamento**, branch **main**. Alternativamente, use **New > Blueprint**, que lê o arquivo render.yaml.
-2. Configure Runtime **Python**, Build Command `pip install -r requirements.txt`, Start Command `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120`.
+2. Configure Runtime **Python**, Build Command `pip install -r requirements.txt`, Start Command `gunicorn app:app` (as demais opções ficam no arquivo gunicorn.conf.py).
 3. Em **Environment**, defina os 4 valores que o script mostrou no passo 1. Defina também:
    - SECRET_KEY: uma string aleatória longa
    - COUPLE_NAMES: nomes dos noivos
@@ -44,6 +44,13 @@ Abra `/painel` (por exemplo `https://casamento-danilo-e-julia.onrender.com/paine
 - O servidor baixa cada foto do Drive uma única vez, reduzida para 1920 px, e a TV guarda as fotos no próprio cache.
 - Opcional: defina `PAINEL_CHAVE` no Render para o painel só abrir com `/painel?chave=<valor>`.
 - O QR code do convite fica em `static/qr-site.svg` e aponta para `https://casamento-danilo-e-julia.onrender.com`. Se o endereço do site mudar, gere um novo QR code para esse arquivo.
+
+## Desempenho no dia da festa
+
+- O celular reduz a foto para até 2560 px antes de enviar. O envio fica rápido mesmo com internet fraca e o servidor só repassa a foto para o Drive.
+- O gunicorn roda 2 processos com 4 threads cada (gunicorn.conf.py): até 8 pessoas enviando ao mesmo tempo, e quem tem internet lenta não trava o site para os outros.
+- Só 1 foto grande é reprocessada por vez em cada processo (`MAX_PROCESSAMENTOS`). Se lotar, o servidor responde "ocupado" e o celular tenta de novo sozinho em alguns segundos.
+- A conexão com o Drive é reaproveitada entre envios, e o Drive tenta de novo sozinho quando pede para esperar.
 
 ## Executar localmente
 
