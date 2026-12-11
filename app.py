@@ -34,12 +34,13 @@ def drive_service():
     credentials.refresh(GoogleRequest())
     return build("drive", "v3", credentials=credentials, cache_discovery=False)
 
+ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}  # MPO = JPEG de algumas câmeras de celular
+
 def prepare_photo(upload):
-    extension = (upload.filename or "").lower().rsplit(".", 1)[-1]
-    if extension not in ("jpg", "jpeg", "png", "webp"):
-        raise ValueError("Escolha imagens JPG, PNG ou WebP.")
     try:
         image = Image.open(upload.stream)
+        if image.format not in ALLOWED_FORMATS:
+            raise ValueError("Formato não aceito.")
         image.verify()
         upload.stream.seek(0)
         image = ImageOps.exif_transpose(Image.open(upload.stream))

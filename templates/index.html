@@ -27,8 +27,12 @@
 <h3 id="upload-title">Compartilhe suas fotos</h3>
 <p class="small">Escolha fotos da galeria ou tire uma agora. Elas serão entregues com carinho aos noivos.</p>
 <form id="upload-form" action="{{ url_for('enviar') }}" method="post" enctype="multipart/form-data">
-<input id="photos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required hidden>
-<label for="photos" class="dropzone"><span class="plus-icon">＋</span><strong>Escolher fotos</strong><span>Toque para abrir a câmera ou galeria</span></label>
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div class="pickers">
+<label for="camera" class="dropzone"><span class="plus-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></span><strong>Tirar foto</strong><span>Abre a câmera</span></label>
+<label for="photos" class="dropzone"><span class="plus-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></span><strong>Da galeria</strong><span>Fotos já tiradas</span></label>
+</div>
 <p class="selected" id="selected">Nenhuma foto selecionada</p>
 <div class="previews" id="previews" aria-live="polite"></div>
 <button type="submit" id="submit" disabled>Enviar minhas fotos <span>↗</span></button>
